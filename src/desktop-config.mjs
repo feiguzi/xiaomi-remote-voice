@@ -8,7 +8,7 @@ import {
 import { normalizeXiaomiRemoteVoiceMode } from "./virtual-microphone-protocol.mjs";
 
 const VALID_SEND_TARGETS = new Set(["text_injector", "codex_exec", "claude_code"]);
-const VALID_STT_PROVIDERS = new Set(["volcengine", "openai"]);
+const VALID_STT_PROVIDERS = new Set(["local_whisper", "volcengine", "openai"]);
 
 function normalizeChoice(value, fallback, validValues) {
   const normalized = String(value || "").trim();
@@ -33,6 +33,10 @@ export function buildDesktopFormState(config, desktopSettings = {}) {
     volcengineApiKey: String(config.volcengineApiKey || ""),
     volcengineAppKey: String(config.volcengineAppKey || ""),
     volcengineAccessKey: String(config.volcengineAccessKey || ""),
+    xiaomiWhisperPython: String(config.xiaomiWhisperPython || "python"),
+    xiaomiWhisperModel: String(config.xiaomiWhisperModel || "small"),
+    xiaomiWhisperDevice: String(config.xiaomiWhisperDevice || "cpu"),
+    xiaomiWhisperComputeType: String(config.xiaomiWhisperComputeType || "int8"),
     transcriptDeliveryMode:
       String(config.transcriptDeliveryMode || "").trim().toLowerCase() === "immediate"
         ? "immediate"
@@ -90,6 +94,10 @@ export function buildUserConfigUpdates(formState = {}) {
     VOLCENGINE_API_KEY: normalizeOptionalText(formState.volcengineApiKey),
     VOLCENGINE_APP_KEY: normalizeOptionalText(formState.volcengineAppKey),
     VOLCENGINE_ACCESS_KEY: normalizeOptionalText(formState.volcengineAccessKey),
+    XIAOMI_WHISPER_PYTHON: normalizeOptionalText(formState.xiaomiWhisperPython),
+    XIAOMI_WHISPER_MODEL: normalizeOptionalText(formState.xiaomiWhisperModel),
+    XIAOMI_WHISPER_DEVICE: normalizeOptionalText(formState.xiaomiWhisperDevice),
+    XIAOMI_WHISPER_COMPUTE_TYPE: normalizeOptionalText(formState.xiaomiWhisperComputeType),
     TRANSCRIPT_DELIVERY_MODE:
       String(formState.transcriptDeliveryMode || "").trim().toLowerCase() === "immediate"
         ? "immediate"

@@ -35,6 +35,11 @@ firmware/
 # Upstream agent instructions are not project instructions here
 AGENTS.md
 CLAUDE.md
+# Python bytecode and local virtual environments
+__pycache__/
+*.pyc
+*.pyo
+.venv/
 
 # Raw voice captures and transcripts must not be committed
 # Existing tests generate packet and codec data in memory instead.

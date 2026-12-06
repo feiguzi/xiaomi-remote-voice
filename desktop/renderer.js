@@ -18,7 +18,12 @@ const I18N = {
     fInputModeHint: "选「仅输入文本」：文字先打进输入框，按遥控器 OK（回车）再发送",
     fAutoLaunch: "开机自启", fTray: "启动后最小化到托盘", fCloseTray: "关闭窗口时最小化到托盘",
     fRecordTranscripts: "记录转写历史", fRecordTranscriptsHint: "关闭后，语音转写和回复不再写入「转写记录」。",
-    fStt: "语音识别服务", fSttHint: "Volcengine 推荐给中文环境", fLanHint: "局域网设备握手签名，可留空",
+    fStt: "语音识别服务", fSttHint: "Local Whisper 离线运行；也可以改用云端服务", fLanHint: "局域网设备握手签名，可留空",
+    optSttLocal: "Local Whisper（离线，无需 API Key）",
+    fWhisperPython: "Python 路径", fWhisperPythonHint: "该 Python 环境需要安装 faster-whisper。",
+    fWhisperModel: "Whisper 模型", fWhisperModelHint: "可用 tiny、base、small、medium；模型加载后会常驻复用。",
+    fWhisperDevice: "推理设备", fWhisperCompute: "计算类型",
+    fWhisperHint: "CPU 建议使用 int8。无需 API Key、联网、VB-CABLE 或输入法接入。",
     micDeviceGroup: "电脑麦克风",
     micDeviceLabel: "麦克风设备", micDeviceDefault: "自动选择 USB / 实体麦克风",
     micDeviceHint: "F8 会避开 VB-CABLE，优先使用电脑上的 USB 麦克风；也可以在这里固定选择",
@@ -33,7 +38,7 @@ const I18N = {
     fTransModel: "模型", fTransTimeout: "超时 (ms)",
     fXiaomi: "启用小米蓝牙遥控器（需 USBPcap 驱动）",
     remoteVoiceModeLabel: "语音输入方式",
-    remoteVoiceModeBuiltin: "内置语音识别（默认，火山 / OpenAI）",
+    remoteVoiceModeBuiltin: "内置语音识别（默认 Local Whisper，也可选云端）",
     remoteVoiceModeWechat: "微信语音输入（无需 API Key）",
     remoteVoiceModeHint: "默认使用内置语音识别，可在这里切换到微信输入法。",
     wechatMicSetupTitle: "微信输入法麦克风",
@@ -82,7 +87,7 @@ const I18N = {
     micHintHotkeysBlocked: "全局热键 {keys} 被其他程序占用，正在自动重试；可先点界面按钮，或退出占用它的软件",
     actIdle: "待命", actRecording: "REC", actStt: "STT", actConfirm: "待确认",
     sendWithKey: "发送 {key}", undoWithKey: "撤销 {key}",
-    checkStt: "语音识别服务", checkSttOk: "{provider} · 已配置密钥", checkSttMiss: "{provider} 还没填密钥",
+    checkStt: "语音识别服务", checkSttOk: "{provider} · 已配置密钥", checkSttLocalOk: "{provider} · 离线模型已就绪", checkSttMiss: "{provider} 还没填密钥",
     checkSttFix: "去填写 →",
     checkWechat: "微信语音输入",
     checkWechatReady: "VB-CABLE 和微信输入法麦克风已配置；使用前请在文本框里切到微信输入法",
@@ -120,6 +125,7 @@ const I18N = {
     configIssuePrefix: "当前配置不完整：",
     overrideNote: "注意：以下配置文件会覆盖用户配置，界面里保存的值可能不会立即生效：",
     providerDetailOpenai: "模型：{model}", providerDetailVolc: "适合中文语音环境",
+    providerDetailLocal: "模型：{model} · {device} · {compute}",
     providerWechat: "微信语音输入",
     translationOn: "翻译开启 · 目标：{lang} · {mode}",
     transLangEnglish: "英语", transLangKorean: "韩语", transLangJapanese: "日语",
@@ -145,13 +151,14 @@ const I18N = {
     previewKeysHint: "选「设备确认后发送」时：说话后文字先出现在悬浮条，再按住语音键可追加；确认 = 上屏并发送，撤销 = 去掉最后一段，取消 = 整段丢弃。",
     previewConfirm: "确认发送", previewUndo: "撤销一段", previewDiscard: "整段取消",
     getApiKey: "获取 Key →", reopenWizard: "重新打开新手引导",
-    wizTitleWelcome: "欢迎使用", wizWelcome: "花一分钟完成基础配置：默认使用内置语音识别，也可以切换到微信输入法。", wizTitleStt: "语音识别服务", wizTitleTest: "试说一句话",
+    wizTitleWelcome: "欢迎使用", wizWelcome: "花一分钟完成基础配置：默认用 Local Whisper 离线转写，也可以切换到微信输入法。", wizTitleStt: "语音识别服务", wizTitleTest: "试说一句话",
     wizTitleRemote: "遥控器（可选）", wizTitleDone: "完成",
     wizBack: "上一步", wizNext: "下一步", wizSkip: "跳过", wizFinish: "完成并保存",
     wizStartService: "启动服务", wizTestOk: "✓ 收到！语音识别工作正常",
     wizSttNeedKey: "请先把 Key 填上（点右侧「获取 Key」去控制台复制）",
     wizWechatModeNote: "按住语音键说话时，声音通过 VB-CABLE 实时交给微信输入法。   首次使用请到“遥控器”页，把微信输入法麦克风设置为 CABLE Output。",
-    wizOptVolc: "Volcengine（推荐中文）",
+    wizOptLocal: "Local Whisper（离线，默认）", wizOptVolc: "Volcengine（推荐中文）",
+    wizLocalNote: "本地离线转写使用「设置 → 语音与快捷键」里已保存的 Python、模型、设备和计算类型；无需 API Key、VB-CABLE 或输入法接入。",
     overlayPreviewHint: "{confirm} 发送 · {undo} 撤销一段 · {discard} 整段取消",
     overlayPreviewHintLocal: "{send} 发送 · {undo} 撤销",
     navPrompts: "提示词", navRemote: "遥控器",
@@ -203,7 +210,12 @@ const I18N = {
     fInputModeHint: "With “Type only”, text lands in the input box first — press the remote OK key (Enter) to send",
     fAutoLaunch: "Launch on Windows start", fTray: "Minimize to tray on launch", fCloseTray: "Close window to tray",
     fRecordTranscripts: "Record transcript history", fRecordTranscriptsHint: "When off, transcripts and replies are not added to the Transcripts page.",
-    fStt: "Speech recognition", fSttHint: "Volcengine recommended for Chinese", fLanHint: "HMAC handshake secret for LAN devices, optional",
+    fStt: "Speech recognition", fSttHint: "Local Whisper runs offline; cloud providers remain available", fLanHint: "HMAC handshake secret for LAN devices, optional",
+    optSttLocal: "Local Whisper (offline, no API key)",
+    fWhisperPython: "Python path", fWhisperPythonHint: "This Python environment must have faster-whisper installed.",
+    fWhisperModel: "Whisper model", fWhisperModelHint: "tiny, base, small, or medium; the loaded model stays warm.",
+    fWhisperDevice: "Inference device", fWhisperCompute: "Compute type",
+    fWhisperHint: "Use int8 on CPU. No API key, network, VB-CABLE, or input-method integration is required.",
     micDeviceGroup: "Desktop microphone",
     micDeviceLabel: "Microphone", micDeviceDefault: "Automatic USB / physical microphone",
     micDeviceHint: "F8 avoids VB-CABLE and prefers the computer's USB microphone. You can also pin a device here",
@@ -218,7 +230,7 @@ const I18N = {
     fTransModel: "Model", fTransTimeout: "Timeout (ms)",
     fXiaomi: "Enable Xiaomi Bluetooth remote (needs USBPcap driver)",
     remoteVoiceModeLabel: "Voice input mode",
-    remoteVoiceModeBuiltin: "Built-in speech recognition (default, Volcengine / OpenAI)",
+    remoteVoiceModeBuiltin: "Built-in speech recognition (default Local Whisper; cloud is optional)",
     remoteVoiceModeWechat: "WeChat voice input (no API key)",
     remoteVoiceModeHint: "Built-in speech recognition is the default. You can switch to WeChat Input Method here.",
     wechatMicSetupTitle: "WeChat Input Method microphone",
@@ -267,7 +279,7 @@ const I18N = {
     micHintHotkeysBlocked: "Global hotkey(s) {keys} are held by another app; retrying automatically — use the on-screen buttons meanwhile",
     actIdle: "Idle", actRecording: "REC", actStt: "STT", actConfirm: "Confirm",
     sendWithKey: "Send {key}", undoWithKey: "Undo {key}",
-    checkStt: "Speech recognition", checkSttOk: "{provider} · key configured", checkSttMiss: "{provider} has no API key yet",
+    checkStt: "Speech recognition", checkSttOk: "{provider} · key configured", checkSttLocalOk: "{provider} · offline model ready", checkSttMiss: "{provider} has no API key yet",
     checkSttFix: "Fill it in →",
     checkWechat: "WeChat voice input",
     checkWechatReady: "VB-CABLE and the WeChat Input Method microphone are configured. Select WeChat Input Method in a text field before dictating",
@@ -305,6 +317,7 @@ const I18N = {
     configIssuePrefix: "Configuration is incomplete: ",
     overrideNote: "Note: these config files override the user config; values saved here may not take effect:",
     providerDetailOpenai: "Model: {model}", providerDetailVolc: "Recommended for Chinese",
+    providerDetailLocal: "Model: {model} · {device} · {compute}",
     providerWechat: "WeChat voice input",
     translationOn: "Translation on · target: {lang} · {mode}",
     transLangEnglish: "English", transLangKorean: "Korean", transLangJapanese: "Japanese",
@@ -330,13 +343,14 @@ const I18N = {
     previewKeysHint: "With 'Confirm on device first': speech lands in the floating bar first; hold the voice key again to append. Confirm = type & send, Undo = drop the last segment, Discard = cancel everything.",
     previewConfirm: "Confirm & send", previewUndo: "Undo last", previewDiscard: "Discard all",
     getApiKey: "Get API key →", reopenWizard: "Reopen the setup guide",
-    wizTitleWelcome: "Welcome", wizWelcome: "Complete the basic setup in a minute. Built-in speech recognition is the default, and WeChat Input Method remains available.", wizTitleStt: "Speech recognition", wizTitleTest: "Say something",
+    wizTitleWelcome: "Welcome", wizWelcome: "Set up voice input in a minute. Local Whisper transcription is the default; WeChat Input Method remains available.", wizTitleStt: "Speech recognition", wizTitleTest: "Say something",
     wizTitleRemote: "Remote (optional)", wizTitleDone: "Done",
     wizBack: "Back", wizNext: "Next", wizSkip: "Skip", wizFinish: "Finish & save",
     wizStartService: "Start service", wizTestOk: "✓ Got it — recognition works",
     wizSttNeedKey: "Paste your API key first (use the Get Key link to open the console)",
     wizWechatModeNote: "The remote streams audio to WeChat Input Method through VB-CABLE while held.                       On the Remote page, set the WeChat Input Method microphone to CABLE Output once.",
-    wizOptVolc: "Volcengine (best for Chinese)",
+    wizOptLocal: "Local Whisper (offline, default)", wizOptVolc: "Volcengine (best for Chinese)",
+    wizLocalNote: "Offline transcription uses the Python path, model, device, and compute type saved under Settings → Voice & Hotkeys. No API key, VB-CABLE, or input-method integration is required.",
     overlayPreviewHint: "{confirm} send · {undo} undo last · {discard} discard all",
     overlayPreviewHintLocal: "{send} send · {undo} undo",
     navPrompts: "Prompts", navRemote: "Remote",
@@ -439,6 +453,10 @@ const elements = {
   voiceTranslationSendMode: document.querySelector("#voice-translation-send-mode"),
   openaiApiKey: document.querySelector("#openai-api-key"),
   openaiModel: document.querySelector("#openai-model"),
+  xiaomiWhisperPython: document.querySelector("#xiaomi-whisper-python"),
+  xiaomiWhisperModel: document.querySelector("#xiaomi-whisper-model"),
+  xiaomiWhisperDevice: document.querySelector("#xiaomi-whisper-device"),
+  xiaomiWhisperComputeType: document.querySelector("#xiaomi-whisper-compute-type"),
   volcengineApiKey: document.querySelector("#volcengine-api-key"),
   volcengineAppKey: document.querySelector("#volcengine-app-key"),
   volcengineAccessKey: document.querySelector("#volcengine-access-key"),
@@ -1022,6 +1040,9 @@ function modeLabel(mode) {
 }
 
 function providerLabel(provider) {
+  if (provider === "local_whisper") {
+    return "Local Whisper";
+  }
   return provider === "openai" ? "OpenAI" : "Volcengine";
 }
 
@@ -1939,7 +1960,7 @@ function openWizard() {
   wizPair.status = null;
   wizPair.saveTriggered = false;
   wizPair.voiceTested = false;
-  elements.wizSttProvider.value = elements.sttProvider.value || "volcengine";
+  elements.wizSttProvider.value = elements.sttProvider.value || "local_whisper";
   elements.wizVoiceMode.value = elements.xiaomiRemoteVoiceMode.value || "builtin_stt";
   elements.wizVolcApiKey.value = elements.volcengineApiKey.value || "";
   elements.wizVolcAppKey.value = elements.volcengineAppKey.value || "";
@@ -1991,20 +2012,29 @@ async function wizardNextStep() {
     const appKey = elements.wizVolcAppKey.value.trim();
     const accessKey = elements.wizVolcAccessKey.value.trim();
     const openaiKey = elements.wizOpenaiKey.value.trim();
-    const valid = provider === "volcengine" ? Boolean(apiKey || (appKey && accessKey)) : Boolean(openaiKey);
+    const localProvider = provider === "local_whisper";
+    const valid = localProvider
+      || (provider === "volcengine" ? Boolean(apiKey || (appKey && accessKey)) : Boolean(openaiKey));
     if (!valid) {
       elements.wizSttError.textContent = t("wizSttNeedKey");
       elements.wizSttError.hidden = false;
       return;
     }
     elements.wizSttError.hidden = true;
-    // Copy into the real form and save so the service restarts with the keys.
+    // Copy into the real form and save so the service restarts with the selected backend.
     elements.sttProvider.value = provider;
     elements.xiaomiRemoteVoiceMode.value = "builtin_stt";
-    elements.volcengineApiKey.value = apiKey;
-    elements.volcengineAppKey.value = appKey;
-    elements.volcengineAccessKey.value = accessKey;
-    elements.openaiApiKey.value = openaiKey;
+    if (localProvider) {
+      elements.xiaomiWhisperPython.value ||= "python";
+      elements.xiaomiWhisperModel.value ||= "small";
+      elements.xiaomiWhisperDevice.value ||= "cpu";
+      elements.xiaomiWhisperComputeType.value ||= "int8";
+    } else {
+      elements.volcengineApiKey.value = apiKey;
+      elements.volcengineAppKey.value = appKey;
+      elements.volcengineAccessKey.value = accessKey;
+      elements.openaiApiKey.value = openaiKey;
+    }
     updateFormAffordances();
     renderChecklist();
     await saveConfigFlow(elements.wizardNext);
@@ -2189,6 +2219,10 @@ function collectFormPayload() {
       voiceTranslationSendMode: elements.voiceTranslationSendMode.value,
       openaiApiKey: elements.openaiApiKey.value,
       openaiModel: elements.openaiModel.value,
+      xiaomiWhisperPython: elements.xiaomiWhisperPython.value,
+      xiaomiWhisperModel: elements.xiaomiWhisperModel.value,
+      xiaomiWhisperDevice: elements.xiaomiWhisperDevice.value,
+      xiaomiWhisperComputeType: elements.xiaomiWhisperComputeType.value,
       volcengineApiKey: elements.volcengineApiKey.value,
       volcengineAppKey: elements.volcengineAppKey.value,
       volcengineAccessKey: elements.volcengineAccessKey.value,
@@ -2236,6 +2270,10 @@ function fillForm(form, desktopSettingsPath) {
   elements.voiceTranslationSendMode.value = form.voiceTranslationSendMode || "target";
   elements.openaiApiKey.value = form.openaiApiKey || "";
   elements.openaiModel.value = form.openaiModel || "";
+  elements.xiaomiWhisperPython.value = form.xiaomiWhisperPython || "python";
+  elements.xiaomiWhisperModel.value = form.xiaomiWhisperModel || "small";
+  elements.xiaomiWhisperDevice.value = form.xiaomiWhisperDevice || "cpu";
+  elements.xiaomiWhisperComputeType.value = form.xiaomiWhisperComputeType || "int8";
   elements.volcengineApiKey.value = form.volcengineApiKey || "";
   elements.volcengineAppKey.value = form.volcengineAppKey || "";
   elements.volcengineAccessKey.value = form.volcengineAccessKey || "";
@@ -2606,9 +2644,12 @@ function markVoiceUsed() {
 
 function renderChecklist() {
   const form = appState.bootstrap?.form;
-  const sttOk = elements.sttProvider.value === "openai"
-    ? Boolean(elements.openaiApiKey.value)
-    : Boolean(elements.volcengineApiKey.value || (elements.volcengineAppKey.value && elements.volcengineAccessKey.value));
+  const sttProvider = elements.sttProvider.value;
+  const sttOk = sttProvider === "local_whisper"
+    ? Boolean(elements.xiaomiWhisperPython.value.trim() && elements.xiaomiWhisperModel.value.trim())
+    : sttProvider === "openai"
+      ? Boolean(elements.openaiApiKey.value)
+      : Boolean(elements.volcengineApiKey.value || (elements.volcengineAppKey.value && elements.volcengineAccessKey.value));
   const remoteOn = elements.xiaomiRemoteEnabled.checked || form?.xiaomiRemoteEnabled === true;
   // The voice mode switch is global: wechat mode covers the F8 desktop mic
   // too, so the checklist treats it as the backend even with the remote off.
@@ -2640,8 +2681,10 @@ function renderChecklist() {
           icon: sttOk ? "ok" : "miss",
           title: t("checkStt"),
           desc: sttOk
-            ? t("checkSttOk", { provider: providerLabel(elements.sttProvider.value) })
-            : t("checkSttMiss", { provider: providerLabel(elements.sttProvider.value) }),
+            ? t(sttProvider === "local_whisper" ? "checkSttLocalOk" : "checkSttOk", {
+                provider: providerLabel(sttProvider)
+              })
+            : t("checkSttMiss", { provider: providerLabel(sttProvider) }),
           fix: sttOk ? null : { label: t("checkSttFix"), page: "settings", tab: "speech" }
         },
     {
@@ -2726,9 +2769,16 @@ function renderAbout() {
   elements.aboutProvider.textContent = wechatMode
     ? t("providerWechat")
     : providerLabel(elements.sttProvider.value);
-  const providerDetail = elements.sttProvider.value === "openai"
+  const sttProvider = elements.sttProvider.value;
+  const providerDetail = sttProvider === "openai"
     ? t("providerDetailOpenai", { model: elements.openaiModel.value || "whisper-1" })
-    : t("providerDetailVolc");
+    : sttProvider === "local_whisper"
+      ? t("providerDetailLocal", {
+          model: elements.xiaomiWhisperModel.value || "small",
+          device: elements.xiaomiWhisperDevice.value || "cpu",
+          compute: elements.xiaomiWhisperComputeType.value || "int8"
+        })
+      : t("providerDetailVolc");
   elements.aboutProviderSub.textContent = wechatMode
     ? (!appState.virtualMicrophone?.ready
         ? t("checkWechatMissing")
@@ -4059,16 +4109,16 @@ document.querySelector("#mouse-idle-save").addEventListener("click", async () =>
 });
 
 Object.assign(I18N.zh, {
-  wizWelcome: "欢迎使用小米遥控器语音助手。接下来将配置语音输入和遥控器。",
-  shareSetupIntro: "首次使用请完成以下准备。安装驱动后如果系统提示重启，请手动重启后继续。",
-  shareStepDriver: "安装 USBPcap 驱动，并连接蓝牙适配器。", shareStepCable: "安装 VB-Audio 的 VB-CABLE（Donationware，欢迎支持作者）。",
-  shareCableLink: "VB-CABLE 官网", shareStepIme: "安装微信输入法，并将语音麦克风设置为 CABLE Output。", shareImeLink: "微信输入法官网"
+  wizWelcome: "欢迎使用小米遥控器语音助手。默认按住语音键录音，松开后由 Local Whisper 离线转写，并自动输入到当前文本框。",
+  shareSetupIntro: "基础模式只需 USBPcap 和可用的本地 Whisper 环境。安装驱动后如果系统提示重启，请手动重启后继续。",
+  shareStepDriver: "安装 USBPcap 驱动，并连接蓝牙适配器。", shareStepCable: "可选：安装 VB-Audio 的 VB-CABLE（仅在改用外部输入法时需要）。",
+  shareCableLink: "VB-CABLE 官网", shareStepIme: "可选：安装微信输入法，并将语音麦克风设置为 CABLE Output。", shareImeLink: "微信输入法官网"
 });
 Object.assign(I18N.en, {
-  wizWelcome: "Welcome. The next steps set up voice input and your remote.",
-  shareSetupIntro: "Complete these prerequisites. If a driver asks for a restart, restart Windows manually before continuing.",
-  shareStepDriver: "Install USBPcap and connect a Bluetooth adapter.", shareStepCable: "Install VB-Audio VB-CABLE (donationware; please support its author).",
-  shareCableLink: "VB-CABLE website", shareStepIme: "Install WeType and select CABLE Output as its voice microphone.", shareImeLink: "WeType website"
+  wizWelcome: "Hold the voice key to record, release it for local Whisper transcription, and the text is typed into the focused field automatically.",
+  shareSetupIntro: "The core mode only needs USBPcap and a working local Whisper environment. If a driver asks for a restart, restart Windows manually before continuing.",
+  shareStepDriver: "Install USBPcap and connect a Bluetooth adapter.", shareStepCable: "Optional: install VB-Audio VB-CABLE only when using an external input method.",
+  shareCableLink: "VB-CABLE website", shareStepIme: "Optional: install WeType and select CABLE Output as its voice microphone.", shareImeLink: "WeType website"
 });
 
 await refreshBootstrap();

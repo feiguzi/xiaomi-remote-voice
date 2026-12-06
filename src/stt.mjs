@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 import { projectRoot } from "./paths.mjs";
+import { transcribeLocalWhisperPcm } from "./local-whisper.mjs";
 import { pcm16MonoToWav } from "./wav.mjs";
 
 export const STT_ERROR_CODES = Object.freeze({
@@ -106,6 +107,11 @@ export async function transcribePcm16Mono({ pcmBuffer, config, signal }) {
       }
 
       const provider = resolveProvider(config);
+      if (provider === "local_whisper") {
+        return await transcribeLocalWhisperPcm(pcmBuffer, config, {
+          signal: requestSignal
+        });
+      }
       if (provider === "openai") {
         return await transcribeWithOpenAI(wav, config, requestSignal);
       }

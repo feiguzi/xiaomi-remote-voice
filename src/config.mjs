@@ -250,8 +250,10 @@ export function getConfigIssues(config) {
   const issues = [];
   const keylessRemoteVoice =
     normalizeXiaomiRemoteVoiceMode(config.xiaomiRemoteVoiceMode) === "wechat";
+  const localWhisper =
+    String(config.sttProvider || "").trim().toLowerCase() === "local_whisper";
 
-  if (!config.mockTranscript && !keylessRemoteVoice) {
+  if (!config.mockTranscript && !keylessRemoteVoice && !localWhisper) {
     const provider = detectConfiguredSttProvider(config);
     if (!provider) {
       issues.push(
@@ -432,6 +434,16 @@ export function loadConfig(options = {}) {
     volcengineAccessKey: process.env.VOLCENGINE_ACCESS_KEY || "",
     volcengineResourceId: process.env.VOLCENGINE_RESOURCE_ID || "volc.bigasr.auc_turbo",
     volcengineLanguage: process.env.VOLCENGINE_LANGUAGE || "zh-CN",
+    xiaomiWhisperPython: process.env.XIAOMI_WHISPER_PYTHON || "python",
+    xiaomiWhisperModel: process.env.XIAOMI_WHISPER_MODEL || "small",
+    xiaomiWhisperDevice: process.env.XIAOMI_WHISPER_DEVICE || "cpu",
+    xiaomiWhisperComputeType: process.env.XIAOMI_WHISPER_COMPUTE_TYPE || "int8",
+    xiaomiWhisperLanguage: process.env.XIAOMI_WHISPER_LANGUAGE || "zh",
+    xiaomiWhisperInitialPrompt:
+      process.env.XIAOMI_WHISPER_INITIAL_PROMPT ||
+      "\u4ee5\u4e0b\u662f\u666e\u901a\u8bdd\u7684\u53e5\u5b50\uff0c\u8bf7\u4f7f\u7528\u7b80\u4f53\u4e2d\u6587\u8f93\u51fa\u3002",
+    xiaomiWhisperBeamSize: Number(process.env.XIAOMI_WHISPER_BEAM_SIZE || "5"),
+    xiaomiWhisperDownload: process.env.XIAOMI_WHISPER_DOWNLOAD === "1",
     mockTranscript: process.env.MOCK_TRANSCRIPT || "",
     mockTranscriptDelayMs: Number(process.env.MOCK_TRANSCRIPT_DELAY_MS || "0"),
     saveDebugWav: process.env.SAVE_DEBUG_WAV === "1",

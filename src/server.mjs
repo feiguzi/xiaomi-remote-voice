@@ -17,6 +17,7 @@ import { createRuntimeLogger } from "./runtime-log.mjs";
 import { ClaudeSessionManager } from "./claude-session.mjs";
 import { CodexSessionManager } from "./codex-session.mjs";
 import { STT_ERROR_CODES, transcribePcm16Mono } from "./stt.mjs";
+import { closeLocalWhisper, warmLocalWhisper } from "./local-whisper.mjs";
 import { createTodoAssistant } from "./todo-assistant.mjs";
 import { createTodoService, VALID_VOICE_MODES } from "./todo-service.mjs";
 import {
@@ -118,7 +119,9 @@ function printBanner() {
 
   const sttLabel = config.mockTranscript
     ? "mock"
-    : config.sttProvider ||
+    : config.sttProvider === "local_whisper"
+      ? `local_whisper \u00b7 ${config.xiaomiWhisperModel} (${config.xiaomiWhisperDevice})`
+      : config.sttProvider ||
       (config.openaiApiKey ? `openai · ${config.openaiModel}` : "") ||
       ((config.volcengineApiKey || config.volcengineAppKey) ? `volcengine · ${config.volcengineLanguage}` : "") ||
       "\x1b[33mnone — set OPENAI_API_KEY or VOLCENGINE_API_KEY\x1b[0m";
@@ -2149,6 +2152,14 @@ server.listen(config.port, config.bindHost, () => {
   printBanner();
   log("runtime log", runtimeLogPath);
   log(`server ready`);
+  if (
+    String(config.sttProvider || "").trim().toLowerCase() === "local_whisper" &&
+    !isWechatVoiceMode()
+  ) {
+    void warmLocalWhisper(config)
+      .then((ready) => log("local whisper ready", ready))
+      .catch((error) => log("local whisper warmup failed", error?.message || String(error)));
+  }
 });
 
 function shutdown() {
@@ -2156,6 +2167,7 @@ function shutdown() {
   clearInterval(keepaliveInterval);
   // The publisher also self-cleans when its stdin breaks; dispose just hurries it.
   void desktopVirtualMic?.dispose().catch(() => {});
+  void closeLocalWhisper().catch(() => {});
   discoveryServer?.close();
   for (const client of wss.clients) {
     client.terminate();

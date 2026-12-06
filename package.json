@@ -38,6 +38,8 @@
     "vibe": "node scripts/vibe.mjs",
     "remote:xiaomi": "node scripts/xiaomi-remote-input.mjs",
     "remote:xiaomi:doctor": "node scripts/xiaomi-remote-input.mjs --doctor",
+    "remote:xiaomi:local-whisper": "node scripts/xiaomi-remote-local-whisper.mjs",
+    "remote:xiaomi:local-whisper:doctor": "node scripts/xiaomi-remote-local-whisper.mjs --doctor",
     "remote:xiaomi:fix-hid": "node scripts/xiaomi-remote-input.mjs --fix-hid",
     "predesktop:dev": "node scripts/windows/build-input-helper.mjs",
     "desktop:dev": "electron .",

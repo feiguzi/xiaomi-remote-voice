@@ -6,7 +6,7 @@
 
 ## 功能
 
-- 按住语音键说话，松开后由微信输入法识别并输入。
+- 按住语音键说话，松开后可由微信输入法识别并输入；也可使用下方的本地 Whisper 链路。
 - 方向键、确认、返回和音量操作；长按上下键切换 Codex 对话。
 - 长按主页打开应用切换器，方向键选择、确认键切换。
 - 长按确认进入或退出鼠标模式：方向键微调或长按移动，确认键单击或双击。空闲时默认 60 秒退出，可在软件中设置。
@@ -20,9 +20,54 @@
 
 从 [Releases 下载首个测试安装包](https://github.com/ToStardust/xiaomi-remote-voice/releases/tag/v0.1.0-beta.1)。源码仓库不包含驱动、微信输入法或编译产物；如需自行构建，请参照 [构建说明](docs/BUILD-WINDOWS.md) 获取依赖。
 
+## 本地 Whisper 语音输入（可选）
+
+仓库还提供一条不依赖 VB-CABLE、微信输入法或云端语音 API 的本地链路：
+
+```text
+遥控器语音键
+→ USBPcap 捕获 HID 通知
+→ 57 字节 mSBC 帧解码为 PCM16LE 16 kHz 单声道
+→ faster-whisper 识别
+→ 自动粘贴到当前输入框
+```
+
+音频来自遥控器 HID 通知，不是 Windows 系统麦克风，因此普通录音软件不能直接录制。
+
+前置条件：
+
+- Windows x64、USBPcap，以及已与电脑配对的小米蓝牙语音遥控器。
+- Python 3.10+，并安装 `faster-whisper`：`python -m pip install faster-whisper`。
+- 默认只使用本机缓存。某个模型尚未缓存时，首次运行加 `--model-download` 下载。
+
+先检查 Python、模型和抓包目标（首次抓包可能需要管理员权限）：
+
+```powershell
+node scripts\xiaomi-remote-local-whisper.mjs --python python.exe --doctor
+```
+
+常驻监听；按下语音键前先聚焦目标输入框：
+
+```powershell
+node scripts\xiaomi-remote-local-whisper.mjs --python python.exe --save-wav
+```
+
+常用选项：
+
+- `--dry-run` / `--no-inject`：只打印识别结果，不注入文本。
+- `--once`：完成一次语音会话后退出。
+- `--save-wav`：把每段音频保存到 `tmp/xiaomi-local-whisper/`。
+- `--debug-capture`：打印原始 ATT 通知和抓包字节数。
+- `--model tiny|base|small|medium`、`--model-download`、`--enter`：选择模型、允许下载、注入后按回车。
+- `--transcribe-wav PATH`：不抓包，直接测试一段 WAV。
+
+## Orca + VB-CABLE 桥接（可选）
+
+`scripts/xiaomi-orca/` 是另一条常驻链路：遥控器 HID 通知解码后送入 VB-CABLE，供豆包等输入法使用，同时把方向键、返回键、菜单键和 Home 键映射为 Orca 的操作。安装和日志说明见 [`scripts/xiaomi-orca/README.md`](scripts/xiaomi-orca/README.md)。
+
 ## 隐私
 
-适配版默认仅在本机监听，并关闭转写记录。语音识别由微信输入法提供，数据处理以其说明为准。不同语音服务可能有不同的数据处理方式。
+适配版默认仅在本机监听，并关闭转写记录。微信输入法链路的语音识别由微信输入法提供，数据处理以其说明为准；本地 Whisper 链路在电脑本机推理，只有显式使用 `--model-download` 时才联网下载模型。
 
 ## 源码与致谢
 

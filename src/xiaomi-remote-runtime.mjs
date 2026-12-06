@@ -326,6 +326,7 @@ export async function startXiaomiRemoteCapture(runtime, handlers = {}) {
     return {
       capturePid: capturePid || launcher?.pid || null,
       transport: brokerOwned ? "windows-service-broker" : "elevated-named-pipe",
+      capturedBytes: () => capturedBytes,
       stop
     };
   } catch (error) {

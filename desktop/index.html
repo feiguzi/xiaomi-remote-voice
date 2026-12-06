@@ -495,6 +495,7 @@
                     <select id="stt-provider" name="sttProvider">
                       <option value="volcengine">Volcengine</option>
                       <option value="openai">OpenAI Whisper</option>
+                      <option value="local_whisper" data-i18n="optSttLocal">Local Whisper (offline)</option>
                     </select>
                     <div class="hint" data-i18n="fSttHint">Volcengine 推荐给中文环境</div>
                   </div>
@@ -535,6 +536,30 @@
                     <div class="field">
                       <label class="field-label" for="volcengine-access-key">Volcengine Access Key（旧版）</label>
                       <input id="volcengine-access-key" name="volcengineAccessKey" type="password" autocomplete="off" />
+                    </div>
+                  </div>
+                  <div class="field-group" data-provider-section="local_whisper">
+                    <div class="field">
+                      <label class="field-label" for="xiaomi-whisper-python" data-i18n="fWhisperPython">Python path</label>
+                      <input id="xiaomi-whisper-python" name="xiaomiWhisperPython" type="text" placeholder="python.exe" autocomplete="off" />
+                      <div class="hint" data-i18n="fWhisperPythonHint">This Python must have faster-whisper installed.</div>
+                    </div>
+                    <div class="field">
+                      <label class="field-label" for="xiaomi-whisper-model" data-i18n="fWhisperModel">Whisper model</label>
+                      <input id="xiaomi-whisper-model" name="xiaomiWhisperModel" type="text" placeholder="small" autocomplete="off" />
+                      <div class="hint" data-i18n="fWhisperModelHint">tiny, base, small, medium; the cached model is loaded once.</div>
+                    </div>
+                    <div class="field">
+                      <label class="field-label" for="xiaomi-whisper-device" data-i18n="fWhisperDevice">Inference device</label>
+                      <select id="xiaomi-whisper-device" name="xiaomiWhisperDevice">
+                        <option value="cpu">CPU</option>
+                        <option value="cuda">CUDA</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label class="field-label" for="xiaomi-whisper-compute-type" data-i18n="fWhisperCompute">Compute type</label>
+                      <input id="xiaomi-whisper-compute-type" name="xiaomiWhisperComputeType" type="text" placeholder="int8" autocomplete="off" />
+                      <div class="hint" data-i18n="fWhisperHint">Use int8 on CPU. No API key, network, VB-CABLE, or input-method integration is required.</div>
                     </div>
                   </div>
                 </div>
