@@ -92,9 +92,103 @@ try {
             $_.CommandLine -and $_.CommandLine.IndexOf($bridgeScript, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
         })
     if ($existing.Count -gt 0) {
+        # The wrapper can exit independently of Node (for example after an
+        # interrupted logon task) and release the mutex while the old bridge
+        # keeps its stale USBPcap address. Recover that orphan instead of
+        # silently preserving the dead capture for the rest of the session.
         $ids = ($existing | ForEach-Object { $_.ProcessId }) -join ', '
-        Write-WrapperLog "A matching bridge process already exists (PID: $ids); startup skipped."
-        exit 0
+        Write-WrapperLog "Detected stale matching bridge process (PID: $ids); restarting it."
+        foreach ($processInfo in $existing) {
+            try {
+                Stop-Process -Id $processInfo.ProcessId -Force -ErrorAction Stop
+            } catch {
+                Write-WrapperLog "ERROR could not stop stale bridge PID $($processInfo.ProcessId): $($_.Exception.Message)"
+            }
+        }
+
+        $deadline = (Get-Date).AddSeconds(20)
+        do {
+            Start-Sleep -Milliseconds 500
+            $remaining = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+                Where-Object {
+                    $_.CommandLine -and $_.CommandLine.IndexOf($bridgeScript, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+                })
+        } while ($remaining.Count -gt 0 -and (Get-Date) -lt $deadline)
+
+        if ($remaining.Count -gt 0) {
+            $remainingIds = ($remaining | ForEach-Object { $_.ProcessId }) -join ', '
+            Write-WrapperLog "ERROR stale bridge process did not exit (PID: $remainingIds)."
+            exit 1
+        }
+        Write-WrapperLog 'Stale bridge process stopped; continuing startup.'
+    }
+
+    function Invoke-XiaomiHidStartupRefresh {
+        # Windows can report the BLE HID child as healthy after reboot while its
+        # notification subscription is stale (battery notifications still arrive,
+        # but button/voice reports do not). Restart only the HID child before the
+        # capture process starts; pairing and the Bluetooth device remain intact.
+        try {
+            $stampPath = Join-Path $logDir 'ble-hid-refresh.stamp'
+            $bootTimeUtc = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
+            if ((Test-Path -LiteralPath $stampPath) -and
+                (Get-Item -LiteralPath $stampPath).LastWriteTimeUtc -ge $bootTimeUtc) {
+                Write-WrapperLog 'HID startup refresh skipped: already refreshed this boot.'
+                return
+            }
+
+            $deadline = (Get-Date).AddSeconds(20)
+            do {
+                $hidDevice = Get-PnpDevice -PresentOnly -Class HIDClass -ErrorAction SilentlyContinue |
+                    Where-Object { $_.InstanceId -like 'BTHLEDEVICE*{00001812-*' } |
+                    Select-Object -First 1
+                if (-not $hidDevice) {
+                    Start-Sleep -Milliseconds 500
+                }
+            } while (-not $hidDevice -and (Get-Date) -lt $deadline)
+
+            if (-not $hidDevice) {
+                Write-WrapperLog 'WARN HID startup refresh skipped: BLE HID child not found.'
+                return
+            }
+
+            Write-WrapperLog 'Refreshing BLE HID child before capture startup.'
+            $refreshOutput = & pnputil.exe /restart-device $hidDevice.InstanceId 2>&1
+            $refreshExit = $LASTEXITCODE
+            if ($refreshExit -ne 0 -and $refreshExit -ne 3010) {
+                throw "pnputil exited with code $refreshExit`: $($refreshOutput -join ' ')"
+            }
+
+            $deadline = (Get-Date).AddSeconds(20)
+            do {
+                Start-Sleep -Milliseconds 500
+                $restarted = Get-PnpDevice -PresentOnly -Class HIDClass -ErrorAction SilentlyContinue |
+                    Where-Object { $_.InstanceId -eq $hidDevice.InstanceId } |
+                    Select-Object -First 1
+            } while ((-not $restarted -or $restarted.Status -ne 'OK') -and (Get-Date) -lt $deadline)
+
+            if (-not $restarted -or $restarted.Status -ne 'OK') {
+                throw 'BLE HID child did not return to OK after restart.'
+            }
+            Start-Sleep -Seconds 2
+            [IO.File]::WriteAllText($stampPath, (Get-Date).ToString('o'))
+            Write-WrapperLog 'BLE HID child refreshed and ready.'
+        } catch {
+            Write-WrapperLog "WARN could not refresh BLE HID child: $($_.Exception.Message)"
+        }
+    }
+    Invoke-XiaomiHidStartupRefresh
+
+    $voiceIoScript = Join-Path $PSScriptRoot 'ensure-default-voice-io.ps1'
+    if (Test-Path -LiteralPath $voiceIoScript) {
+        try {
+            $voiceIoResult = & $voiceIoScript | ConvertFrom-Json
+            Write-WrapperLog ("Default voice I/O ready: capture={0}; inputMethodConfigured={1}" -f $voiceIoResult.activeCaptureDefault, [bool]$voiceIoResult.inputMethodDescription)
+        } catch {
+            Write-WrapperLog "WARN could not prepare default voice I/O: $($_.Exception.Message)"
+        }
+    } else {
+        Write-WrapperLog "WARN default voice I/O helper not found: $voiceIoScript"
     }
 
     Write-WrapperLog "Starting bridge: $bridgeScript"

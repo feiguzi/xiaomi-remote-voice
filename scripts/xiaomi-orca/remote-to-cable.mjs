@@ -75,7 +75,7 @@ class CableBridge {
 
     this.readyTimer = setTimeout(() => {
       this.rejectReady?.(new Error("Timed out waiting for CABLE bridge readiness"));
-    }, 10_000);
+    }, 60_000);
     this.readyTimer.unref?.();
   }
 

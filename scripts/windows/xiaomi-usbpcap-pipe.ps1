@@ -199,26 +199,48 @@ function Get-MatchingAdapterFingerprint {
   # Service=BTHUSB pins the needle to real USB Bluetooth adapters: enumerator
   # and protocol devices (RFCOMM TDI, BTHENUM, ...) either stay behind or
   # match the needle for the wrong reasons.
+  #
+  # Include the adapter's last-arrival timestamp in the fingerprint. A USB
+  # hardware reset can re-enumerate the same adapter at a different USBPcap
+  # device address without changing its DeviceID; watching DeviceID alone then
+  # leaves USBPcapCMD silently attached to the obsolete address.
   if (-not $AdapterMatch) {
     return "capture-target-without-watchdog"
   }
   try {
     $escaped = [regex]::Escape($AdapterMatch)
-    $ids = @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='Bluetooth'" -ErrorAction SilentlyContinue |
+    $adapters = @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='Bluetooth'" -ErrorAction SilentlyContinue |
       Where-Object {
         $_.Service -eq "BTHUSB" -and
         $_.Name -match $escaped -and
         $_.ConfigManagerErrorCode -eq 0
       } |
-      ForEach-Object { $_.DeviceID } |
-      Sort-Object -Unique)
-    return $ids -join "|"
+      Sort-Object DeviceID -Unique)
+    $parts = @(
+      foreach ($adapter in $adapters) {
+        $arrival = ""
+        try {
+          $property = Get-PnpDeviceProperty `
+            -InstanceId $adapter.DeviceID `
+            -KeyName "DEVPKEY_Device_LastArrivalDate" `
+            -ErrorAction Stop
+          if ($property -and $property.Data) {
+            $arrival = ([datetime]$property.Data).ToUniversalTime().Ticks
+          }
+        } catch {
+          # Fall back to DeviceID only when the PnP property is unavailable.
+        }
+        "$($adapter.DeviceID)@$arrival"
+      }
+    )
+    return $parts -join "|"
   } catch {
     # Null means the check itself failed; an empty string means no healthy
     # matching adapter is currently present.
     return $null
   }
 }
+
 
 function Test-AdapterPresent {
   $fingerprint = Get-MatchingAdapterFingerprint
