@@ -9,6 +9,7 @@ import { loadConfig } from "../../src/config.mjs";
 import { MsbcDecoder } from "../../src/msbc-decoder.mjs";
 import { RemoteKeyRepeater } from "../../src/remote-key-repeat.mjs";
 import { XiaomiRemoteSessionController } from "../../src/xiaomi-remote-session.mjs";
+import { PlaybackMuteBridge } from "../../src/playback-mute-bridge.mjs";
 import {
   resolveXiaomiRemoteRuntime,
   startXiaomiRemoteCapture
@@ -367,6 +368,19 @@ async function main() {
     focusBridge = null;
   }
 
+  let playbackMute = null;
+  let playbackMuteReady = false;
+  try {
+    playbackMute = new PlaybackMuteBridge({ powershellExe, cwd: repoRoot, log });
+    const playbackInfo = await playbackMute.ready;
+    playbackMuteReady = true;
+    log("playback mute service ready", playbackInfo);
+  } catch (error) {
+    log("playback mute service unavailable", error.message);
+    await playbackMute?.close();
+    playbackMute = null;
+  }
+
   log("listening for Xiaomi remote; hold the remote voice key and speak");
 
   let streamDecoder = null;
@@ -377,6 +391,46 @@ async function main() {
   let altTabActive = false;
   let altTabTimer = null;
   let mentionPickerActive = false;
+  let playbackMuteSession = false;
+
+  async function mutePlayback(reason) {
+    if (!playbackMuteReady || !playbackMute) {
+      return { ok: false, reason: "playback-mute-unavailable" };
+    }
+    // Keep this true until restore is attempted even if the request response is
+    // lost. The helper is then asked to restore on stop/cancel or shutdown.
+    playbackMuteSession = true;
+    try {
+      const receipt = await playbackMute.mute(reason);
+      log("playback muted for voice input", {
+        reason,
+        endpoint: receipt?.endpoint,
+        wasMuted: receipt?.wasMuted,
+        changed: receipt?.changed
+      });
+      return receipt;
+    } catch (error) {
+      log("playback mute failed", { reason, error: error.message });
+      return { ok: false, reason: "request-failed", error: error.message };
+    }
+  }
+
+  async function restorePlayback(reason) {
+    if (!playbackMuteSession) return;
+    playbackMuteSession = false;
+    if (!playbackMuteReady || !playbackMute) return;
+    try {
+      const receipt = await playbackMute.restore(reason);
+      log("playback audio restored", {
+        reason,
+        endpoint: receipt?.endpoint,
+        muted: receipt?.muted,
+        restored: receipt?.restored
+      });
+    } catch (error) {
+      log("playback restore failed", { reason, error: error.message });
+    }
+  }
 
   const keyRepeater = new RemoteKeyRepeater({
     async repeat(button, action) {
@@ -499,10 +553,16 @@ async function main() {
         mentionPickerActive = false;
         streamDecoder = new MsbcDecoder();
         audioFrames = 0;
-        await Promise.all([
-          focusOrcaComposer({ onlyIfForeground: true }),
-          bridge.request("start", {}, 5_000)
-        ]);
+        await mutePlayback("voice_start");
+        try {
+          await Promise.all([
+            focusOrcaComposer({ onlyIfForeground: true }),
+            bridge.request("start", {}, 5_000)
+          ]);
+        } catch (error) {
+          await restorePlayback("voice_start_failed");
+          throw error;
+        }
       },
       decodeFrame(frame) {
         if (!streamDecoder) throw new Error("mSBC decoder is not ready");
@@ -517,14 +577,22 @@ async function main() {
         await bridge.sendAudio(pcm);
       },
       async stop() {
-        const receipt = await bridge.request("stop");
-        log("CABLE stream stopped", receipt);
-        streamDecoder = null;
+        try {
+          const receipt = await bridge.request("stop");
+          log("CABLE stream stopped", receipt);
+          streamDecoder = null;
+        } finally {
+          await restorePlayback("voice_stop");
+        }
       },
       async cancel(reason) {
-        streamDecoder = null;
-        const receipt = await bridge.request("cancel");
-        log("CABLE stream cancelled", { reason, ...receipt });
+        try {
+          streamDecoder = null;
+          const receipt = await bridge.request("cancel");
+          log("CABLE stream cancelled", { reason, ...receipt });
+        } finally {
+          await restorePlayback(`voice_cancel:${reason}`);
+        }
       }
     },
     log(message, details) {
@@ -664,8 +732,10 @@ async function main() {
     try {
       capture?.stop();
       await controller.dispose();
+      await restorePlayback("shutdown");
       await bridge.close();
       await focusBridge?.close();
+      await playbackMute?.close();
     } finally {
       process.exitCode = exitCode;
     }

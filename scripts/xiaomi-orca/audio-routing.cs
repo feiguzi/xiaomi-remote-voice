@@ -8,6 +8,13 @@ public sealed class XiaomiVoiceEndpointInfo {
     public override string ToString() { return Name + " [" + Id + "]"; }
 }
 
+public sealed class XiaomiVoicePlaybackState {
+    public string Id;
+    public string Name;
+    public bool Muted;
+    public override string ToString() { return Name + (Muted ? " (muted)" : " (unmuted)"); }
+}
+
 public static class XiaomiVoiceAudioRouting {
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
     private class MMDeviceEnumeratorComObject { }
@@ -72,6 +79,28 @@ public static class XiaomiVoiceAudioRouting {
         int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int visible);
     }
 
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolume {
+        int RegisterControlChangeNotify(IntPtr notify);
+        int UnregisterControlChangeNotify(IntPtr notify);
+        int GetChannelCount(out uint channelCount);
+        int SetMasterVolumeLevel(float level, ref Guid eventContext);
+        int SetMasterVolumeLevelScalar(float level, ref Guid eventContext);
+        int GetMasterVolumeLevel(out float level);
+        int GetMasterVolumeLevelScalar(out float level);
+        int SetChannelVolumeLevel(uint channelNumber, float level, ref Guid eventContext);
+        int SetChannelVolumeLevelScalar(uint channelNumber, float level, ref Guid eventContext);
+        int GetChannelVolumeLevel(uint channelNumber, out float level);
+        int GetChannelVolumeLevelScalar(uint channelNumber, out float level);
+        int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid eventContext);
+        int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+        int GetVolumeStepInfo(out uint step, out uint stepCount);
+        int VolumeStepUp(ref Guid eventContext);
+        int VolumeStepDown(ref Guid eventContext);
+        int QueryHardwareSupport(out uint hardwareSupportMask);
+        int GetVolumeRange(out float minimum, out float maximum, out float increment);
+    }
+
     private static readonly PROPERTYKEY FriendlyNameKey = new PROPERTYKEY {
         fmtid = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"),
         pid = 14
@@ -107,11 +136,16 @@ public static class XiaomiVoiceAudioRouting {
         return new XiaomiVoiceEndpointInfo { Id = id, Name = name };
     }
 
-    public static XiaomiVoiceEndpointInfo[] ListCaptureEndpoints() {
+    private static IMMDeviceEnumerator CreateEnumerator() {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
         if (enumerator == null) throw new InvalidOperationException("IMMDeviceEnumerator was null");
+        return enumerator;
+    }
+
+    private static XiaomiVoiceEndpointInfo[] ListEndpoints(int dataFlow) {
+        var enumerator = CreateEnumerator();
         IMMDeviceCollection collection;
-        int hr = enumerator.EnumAudioEndpoints(1, 1, out collection);
+        int hr = enumerator.EnumAudioEndpoints(dataFlow, 1, out collection);
         if (hr != 0) Marshal.ThrowExceptionForHR(hr);
         if (collection == null) throw new InvalidOperationException("IMMDeviceCollection was null");
         int count;
@@ -128,6 +162,60 @@ public static class XiaomiVoiceAudioRouting {
         return endpoints.ToArray();
     }
 
+    private static IMMDevice GetDefaultRenderDevice() {
+        var enumerator = CreateEnumerator();
+        IMMDevice device;
+        int hr = enumerator.GetDefaultAudioEndpoint(0, 0, out device);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+        if (device == null) throw new InvalidOperationException("Default render device was null");
+        return device;
+    }
+
+    private static IMMDevice FindRenderDevice(string deviceId) {
+        if (string.IsNullOrWhiteSpace(deviceId)) return GetDefaultRenderDevice();
+        var enumerator = CreateEnumerator();
+        IMMDeviceCollection collection;
+        int hr = enumerator.EnumAudioEndpoints(0, 1, out collection);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+        if (collection == null) throw new InvalidOperationException("IMMDeviceCollection was null");
+        int count;
+        hr = collection.GetCount(out count);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+        for (int index = 0; index < count; index++) {
+            IMMDevice device;
+            hr = collection.Item(index, out device);
+            if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+            if (device == null) continue;
+            var endpoint = ReadEndpoint(device);
+            if (string.Equals(endpoint.Id, deviceId, StringComparison.OrdinalIgnoreCase)) return device;
+        }
+        return null;
+    }
+
+    private static IAudioEndpointVolume ActivateEndpointVolume(IMMDevice device) {
+        Guid iid = typeof(IAudioEndpointVolume).GUID;
+        object instance;
+        int hr = device.Activate(ref iid, 23, IntPtr.Zero, out instance);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+        var volume = instance as IAudioEndpointVolume;
+        if (volume == null) throw new InvalidOperationException("IAudioEndpointVolume activation returned null");
+        return volume;
+    }
+
+    private static XiaomiVoicePlaybackState ReadPlaybackState(IMMDevice device) {
+        if (device == null) throw new InvalidOperationException("Render device was null");
+        var endpoint = ReadEndpoint(device);
+        var volume = ActivateEndpointVolume(device);
+        bool muted;
+        int hr = volume.GetMute(out muted);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+        return new XiaomiVoicePlaybackState { Id = endpoint.Id, Name = endpoint.Name, Muted = muted };
+    }
+
+    public static XiaomiVoiceEndpointInfo[] ListCaptureEndpoints() {
+        return ListEndpoints(1);
+    }
+
     public static XiaomiVoiceEndpointInfo FindCaptureEndpoint(string nameFragment) {
         foreach (var endpoint in ListCaptureEndpoints()) {
             if (endpoint != null && endpoint.Name != null && endpoint.Name.IndexOf(nameFragment, StringComparison.OrdinalIgnoreCase) >= 0) return endpoint;
@@ -136,8 +224,7 @@ public static class XiaomiVoiceAudioRouting {
     }
 
     public static XiaomiVoiceEndpointInfo GetDefaultCaptureEndpoint(int role) {
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
-        if (enumerator == null) throw new InvalidOperationException("IMMDeviceEnumerator was null");
+        var enumerator = CreateEnumerator();
         IMMDevice device;
         int hr = enumerator.GetDefaultAudioEndpoint(1, role, out device);
         if (hr != 0) Marshal.ThrowExceptionForHR(hr);
@@ -151,5 +238,24 @@ public static class XiaomiVoiceAudioRouting {
             if (hr != 0) Marshal.ThrowExceptionForHR(hr);
         }
         return GetDefaultCaptureEndpoint(0).Name;
+    }
+
+    public static XiaomiVoicePlaybackState GetDefaultRenderState() {
+        return ReadPlaybackState(GetDefaultRenderDevice());
+    }
+
+    public static XiaomiVoicePlaybackState GetRenderState(string deviceId) {
+        var device = FindRenderDevice(deviceId);
+        return device == null ? null : ReadPlaybackState(device);
+    }
+
+    public static XiaomiVoicePlaybackState SetRenderMute(string deviceId, bool muted) {
+        var device = FindRenderDevice(deviceId);
+        if (device == null) throw new InvalidOperationException("Render endpoint was not found");
+        var volume = ActivateEndpointVolume(device);
+        Guid eventContext = Guid.Empty;
+        int hr = volume.SetMute(muted, ref eventContext);
+        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+        return ReadPlaybackState(device);
     }
 }
