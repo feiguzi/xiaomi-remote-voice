@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { loadConfig } from "../../src/config.mjs";
 import { MsbcDecoder } from "../../src/msbc-decoder.mjs";
+import { RemoteKeyRepeater } from "../../src/remote-key-repeat.mjs";
 import { XiaomiRemoteSessionController } from "../../src/xiaomi-remote-session.mjs";
 import {
   resolveXiaomiRemoteRuntime,
@@ -328,11 +329,21 @@ const REMOTE_KEY_TAPS = Object.freeze({
   right: { key: "right", debounceMs: 120 },
   back: { key: "backspace", debounceMs: 80 },
   menu: { key: "shift+2", debounceMs: 500 },
+  power: { key: "mute", debounceMs: 250 },
   volume_up: { key: "volume_up", debounceMs: 100 },
   volume_down: { key: "volume_down", debounceMs: 100 }
 });
 
+const REMOTE_KEY_REPEATS = Object.freeze({
+  back: { delayMs: 320, repeatMs: 65 },
+  up: { delayMs: 380, repeatMs: 90 },
+  down: { delayMs: 380, repeatMs: 90 },
+  left: { delayMs: 380, repeatMs: 90 },
+  right: { delayMs: 380, repeatMs: 90 }
+});
+
 const ALT_TAB_TIMEOUT_MS = 15_000;
+const ALT_TAB_DIRECTION_REPEAT_INTERVAL_MS = 180;
 const ALT_TAB_DIRECTIONS = new Set(["up", "down", "left", "right"]);
 
 async function main() {
@@ -366,6 +377,22 @@ async function main() {
   let altTabActive = false;
   let altTabTimer = null;
   let mentionPickerActive = false;
+
+  const keyRepeater = new RemoteKeyRepeater({
+    async repeat(button, action) {
+      const receipt = await bridge.request("key", { key: action.key }, 5_000);
+      log("remote key repeated", { button, key: action.key, receipt });
+    },
+    getIntervalMs(button, action) {
+      if (altTabActive && ALT_TAB_DIRECTIONS.has(button)) {
+        return ALT_TAB_DIRECTION_REPEAT_INTERVAL_MS;
+      }
+      return action.repeatMs;
+    },
+    log(message, details) {
+      log(message, details);
+    }
+  });
 
   function focusOrcaComposer({ activate = false, onlyIfForeground = !activate } = {}) {
     const run = async () => {
@@ -415,6 +442,7 @@ async function main() {
   }
 
   async function startAltTab() {
+    keyRepeater.stopAll("alt_tab_start");
     const cycled = altTabActive;
     altTabActive = true;
     scheduleAltTabTimeout();
@@ -430,6 +458,7 @@ async function main() {
 
   async function commitAltTab(reason = "ok") {
     if (!altTabActive) return;
+    keyRepeater.stopAll("alt_tab_commit");
     altTabActive = false;
     clearAltTabTimer();
     try {
@@ -446,6 +475,7 @@ async function main() {
 
   async function cancelAltTab(reason = "back") {
     if (!altTabActive) return;
+    keyRepeater.stopAll("alt_tab_cancel");
     altTabActive = false;
     clearAltTabTimer();
     try {
@@ -465,6 +495,7 @@ async function main() {
     streamAudio: {
       async start() {
         await commitAltTab("voice_start");
+        keyRepeater.stopAll("voice_start");
         mentionPickerActive = false;
         streamDecoder = new MsbcDecoder();
         audioFrames = 0;
@@ -502,6 +533,7 @@ async function main() {
     onButtonEvent(event) {
       log("remote button", event);
       if (!event.pressed) {
+        keyRepeater.stop(event.button, "release");
         return;
       }
 
@@ -519,6 +551,7 @@ async function main() {
       lastKeyTapAt.set(event.button, now);
 
       if (event.button === "home") {
+        keyRepeater.stopAll("alt_tab_start");
         mentionPickerActive = false;
         void startAltTab();
         return;
@@ -539,6 +572,7 @@ async function main() {
       }
 
       if (event.button === "menu") {
+        keyRepeater.stopAll("menu");
         void focusOrcaComposer({ activate: true, onlyIfForeground: false })
           .then(async (focusResult) => {
             if (!focusResult?.ok) {
@@ -560,6 +594,7 @@ async function main() {
       }
 
       if (mentionPickerActive && event.button === "ok") {
+        keyRepeater.stopAll("mention_selection");
         mentionPickerActive = false;
         void tapMentionKeyAndRefocus(event.button, action.key)
           .catch((error) => log("mention selection failed", { error: error.message }));
@@ -567,6 +602,7 @@ async function main() {
       }
 
       if (mentionPickerActive && event.button === "back") {
+        keyRepeater.stopAll("mention_selection");
         mentionPickerActive = false;
         void tapMentionKeyAndRefocus(event.button, action.key)
           .catch((error) => log("mention cancel failed", { error: error.message }));
@@ -580,6 +616,11 @@ async function main() {
           key: action.key,
           error: error.message
         }));
+
+      const repeatAction = REMOTE_KEY_REPEATS[event.button];
+      if (repeatAction) {
+        keyRepeater.start(event.button, { key: action.key, ...repeatAction });
+      }
     }
   });
 
@@ -592,6 +633,7 @@ async function main() {
     },
     onCaptureEnd(metadata) {
       log("capture ended", metadata);
+      keyRepeater.stopAll("capture_restart");
       void commitAltTab("capture_restart");
       void controller.reset(metadata?.reason || "capture_restart");
     },
@@ -617,6 +659,7 @@ async function main() {
   async function shutdown(exitCode = 0) {
     if (shuttingDown) return;
     shuttingDown = true;
+    keyRepeater.dispose();
     log("shutting down");
     try {
       capture?.stop();

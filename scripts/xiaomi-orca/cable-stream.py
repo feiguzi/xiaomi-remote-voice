@@ -6,7 +6,7 @@ Line protocol on stdin/stdout (JSON):
   {"type":"audio", "pcm": "<base64 PCM16LE 16 kHz mono>"}
   {"type":"stop", "id": N}
   {"type":"cancel", "id": N}
-  {"type":"key", "key": "enter|up|down|left|right|escape|home", "id": N}
+  {"type":"key", "key": "enter|up|down|left|right|escape|home|mute", "id": N}
   {"type":"shutdown", "id": N}
 
 Right Alt is injected through Interception so Doubao treats it as a physical
@@ -51,6 +51,7 @@ KEY_STROKES = {
     "left": (0x4B, True),
     "right": (0x4D, True),
     "home": (0x47, True),
+    "mute": (0x20, True),
     "volume_up": (0x30, True),
     "volume_down": (0x2E, True),
 }
